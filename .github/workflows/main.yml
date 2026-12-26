@@ -1,40 +1,55 @@
 name: Update proxy files
+
 on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Compare with R2 without uploading
+        type: boolean
+        default: false
+      allow_shrink:
+        description: Upload lists even if they shrank by more than half
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-proxy-files
+  cancel-in-progress: false
 
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@v2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.x'
+          python-version: '3.13'
+          cache: pip
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install --user git-filter-repo
+        run: pip install -r requirements.txt
 
-      - name: Run script and update only .txt files
-        run: |
-          python main.py
+      - name: Run tests
+        run: python -m unittest discover -s tests -t .
 
-          git config --global user.name 'Tsprnay'
-          git config --global user.email 'abobik3000@icloud.com'
+      - name: Collect proxies
+        run: python main.py
 
-          git add proxies/**/*.txt
-
-          if ! git diff --cached --quiet; then
-            git commit -m "Update proxy txt files on $(date +'%Y-%m-%d %H:%M:%S')"
-          fi
-
-          git remote add Proxy-lists https://github.com/Tsprnay/Proxy-lists.git || true
-          git push Proxy-lists master --force
+      - name: Upload to R2
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+          ALLOW_SHRINK: ${{ inputs.allow_shrink && '--allow-shrink' || '' }}
+        run: python upload.py $DRY_RUN $ALLOW_SHRINK
