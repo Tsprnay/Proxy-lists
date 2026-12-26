@@ -26,7 +26,7 @@ curl -fsS https://github-proxy-list.shawty.club/http.txt | head
 
 One entry per line. The order is shuffled. A proxy can appear in several lists if sources report several protocols.
 
-Responses are cached for a few minutes, so there is no need to download a file more often than every 10 minutes.
+Responses are cached for a few minutes, so there is no need to download a file more often than every 30 minutes.
 
 ## Old link → new link
 
